@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>WOLFFY: Walk - Foo Fighters (A2)</title>
+    <!-- Fonts: Garage Rock / Tape -->
+    <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Fira+Code:wght@400;700&family=Oswald:wght@400;600;700&family=Outfit:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        garage: {
+                            dark: '#0a0a0a',     /* Pitch Black */
+                            amp: '#171717',      /* Amp Tolex */
+                            tape: '#fef08a',     /* Masking Tape Yellow */
+                            red: '#ef4444',      /* Overdrive Red */
+                            steel: '#4b5563',    /* Pedal Steel */
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Outfit', 'sans-serif'],
+                        display: ['Oswald', 'sans-serif'],
+                        marker: ['"Permanent Marker"', 'cursive'],
+                        mono: ['"Fira Code"', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Base & Resets */
+        body { background-color: #0a0a0a; color: #f5f5f5; overflow: hidden; font-family: 'Outfit', sans-serif; user-select: none; }
+        .allow-select { user-select: text; }
+
+        /* Garage Background */
+        .garage-bg { 
+            position: fixed; inset: 0; pointer-events: none; z-index: 0; 
+            background-image: radial-gradient(circle at 50% 50%, #1f1f1f 0%, #0a0a0a 100%);
+            opacity: 0.8;
+        }
+
+        /* Record Player Animations */
+        .tape-spin { animation: spin 4s linear infinite; }
+        .tape-paused { animation-play-state: paused; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        /* Slide Navigation */
+        .slide { display: none; opacity: 0; width: 100%; min-height: 100%; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+        .slide.active { display: flex; animation: slideFadeIn 0.5s ease-out forwards; }
+        .slide::before, .slide::after { content: ''; margin: auto; }
+        .slide > * { flex-shrink: 0; max-width: 100%; z-index: 20; }
+        @keyframes slideFadeIn { from { opacity: 0; transform: scale(0.98) translateY(15px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+
+        /* UI Elements - Garage Style */
+        .glass-panel { background: rgba(23, 23, 23, 0.9); backdrop-filter: blur(8px); border: 2px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,0.8); }
+        
+        .chunky-btn { background: #171717; border: 2px solid #333; border-bottom: 4px solid #000; transition: all 0.1s; }
+        .chunky-btn:active { transform: translateY(2px); border-bottom: 2px solid #000; }
+        .chunky-btn:hover:not(:disabled) { border-color: #ef4444; }
+
+        .mcq-btn { transition: all 0.2s ease; border-left: 4px solid transparent; background: #1f1f1f; }
+        .mcq-btn:hover { border-color: #ef4444; background: #2a2a2a; transform: translateX(5px); }
+
+        .lyric-highlight { color: #fef08a; font-family: 'Permanent Marker', cursive; cursor: pointer; transition: all 0.3s; padding: 0 5px; font-size: 1.1em; letter-spacing: 1px;}
+        .lyric-highlight:hover { color: #ef4444; transform: scale(1.05); display: inline-block;}
+
+        /* Masking Tape Vocab Cards */
+        .tape-card { background: #fef08a; color: #111; padding: 15px; box-shadow: 2px 2px 10px rgba(0,0,0,0.5); transition: all 0.3s; cursor: pointer; position: relative; font-family: 'Permanent Marker', cursive; transform: rotate(-2deg); border: 1px solid #eab308;}
+        .tape-card:nth-child(even) { transform: rotate(2deg); }
+        .tape-card:hover { transform: scale(1.05) rotate(0deg); box-shadow: 5px 5px 15px rgba(0,0,0,0.6); z-index: 10; }
+        .tape-card.revealed { background: #111; color: #fef08a; border-color: #333; font-family: 'Oswald', sans-serif;}
+
+        /* Grammar Tuner */
+        .toggle-switch { width: 120px; height: 50px; background: #0a0a0a; border-radius: 25px; position: relative; cursor: pointer; box-shadow: inset 0 5px 15px rgba(0,0,0,0.8); border: 2px solid #333; transition: border-color 0.3s;}
+        .toggle-knob { width: 40px; height: 40px; background: #4b5563; border: 2px solid #9ca3af; border-radius: 50%; position: absolute; left: 3px; top: 3px; box-shadow: 0 4px 6px rgba(0,0,0,0.5); transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); display: flex; align-items: center; justify-content: center; }
+        .toggle-switch.active { border-color: #ef4444; }
+        .toggle-switch.active .toggle-knob { transform: translateX(70px); background: #ef4444; border-color: #fca5a5; box-shadow: 0 0 15px rgba(239,68,68,0.5); }
+
+        /* Guitar Pedal (Sentence Builder) */
+        .pedal-blank { display: inline-block; min-width: 60px; height: 32px; border-bottom: 3px dashed #4b5563; margin: 0 6px; vertical-align: middle; text-align: center; font-family: 'Fira Code', monospace; font-weight: bold; color: #9ca3af; cursor: pointer; transition: 0.3s; }
+        .pedal-blank.filled { border-bottom: 3px solid #ef4444; color: #ef4444; }
+        .pedal-piece { background: #ef4444; color: #fff; padding: 10px 20px; border-radius: 8px; border: 2px solid #b91c1c; cursor: pointer; transition: all 0.1s; box-shadow: 0 6px 0 #7f1d1d, inset 0 2px 5px rgba(255,255,255,0.3); font-weight: 900; font-family: 'Oswald', sans-serif; text-transform: uppercase; }
+        .pedal-piece:hover { filter: brightness(1.1); transform: translateY(-2px); box-shadow: 0 8px 0 #7f1d1d, inset 0 2px 5px rgba(255,255,255,0.3); }
+        .pedal-piece:active { transform: translateY(4px); box-shadow: 0 2px 0 #7f1d1d, inset 0 -2px 5px rgba(0,0,0,0.3); }
+        .pedal-piece.used { opacity: 0; pointer-events: none; }
+
+        /* Memory Game Cards */
+        .memory-card { height: 110px; perspective: 1000px; cursor: pointer; width: 100%; }
+        .memory-card-inner { position: relative; width: 100%; height: 100%; transition: transform 0.4s; transform-style: preserve-3d; pointer-events: none; }
+        .memory-card.flipped .memory-card-inner { transform: rotateY(180deg); }
+        .memory-card.matched .memory-card-back { background: #ef4444 !important; color: #fff !important; border-color: #ef4444 !important; }
+        .memory-card-front, .memory-card-back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; font-weight: bold; border: 2px solid #333; }
+        .memory-card-front { background: #171717; font-size: 2.5rem; color: #444; }
+        .memory-card-front::after { content: '🎸'; }
+        .memory-card-back { background: #0a0a0a; color: #fef08a; transform: rotateY(180deg); font-family: 'Fira Code', monospace; }
+
+        .shake { animation: shake 0.4s both; border-color: #ef4444 !important; color: #ef4444 !important; }
+        @keyframes shake { 10%, 90% { transform: translate3d(-2px, 0, 0); } 20%, 80% { transform: translate3d(4px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-6px, 0, 0); } 40%, 60% { transform: translate3d(6px, 0, 0); } }
+
+        .confetti { position: absolute; width: 8px; height: 8px; opacity: 0; z-index: 10000; pointer-events: none; border-radius: 2px;}
+        @keyframes fall { 0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; } 100% { transform: translateY(110vh) rotate(720deg); opacity: 0; } }
+
+        .hide-scroll::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="flex flex-col h-screen w-screen relative">
+
+    <div class="garage-bg"></div>
+
+    <!-- ================= MAIN PANEL ================= -->
+    <main class="flex-1 flex flex-col relative z-10 w-full max-w-[1400px] mx-auto p-2 lg:p-4 pb-[110px]">
+        <div class="flex-1 rounded-2xl bg-[#0a0a0a] border-4 border-[#222] overflow-y-auto hide-scroll flex flex-col allow-select shadow-[0_15px_40px_rgba(0,0,0,0.8)] relative" id="slides-container">
+            
+            <!-- WATERMARK -->
+            <div class="absolute bottom-4 right-6 z-0 text-white/5 font-black font-display text-4xl md:text-6xl tracking-widest pointer-events-none uppercase">
+                WOLFFY A2
+            </div>
+
+            <!-- SLIDE 01: INTRO -->
+            <section class="slide active">
+                <div class="flex justify-between items-start mb-6 w-full max-w-4xl mx-auto z-20">
+                    <div class="w-full text-center">
+                        <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 bg-garage-red/10 inline-block px-3 py-1 rounded border border-garage-red/30">Masterclass • Volume A2</h2>
+                        <h1 class="text-5xl md:text-7xl lg:text-9xl font-black font-display leading-tight text-white uppercase mb-2 tracking-tighter">WALK</h1>
+                        <p class="text-xl md:text-2xl text-gray-400 font-bold tracking-widest uppercase font-mono">Foo Fighters</p>
+                    </div>
+                </div>
+                
+                <div class="py-6 my-4 w-full max-w-4xl mx-auto z-20 bg-[#111] rounded-xl p-6 border-l-8 border-garage-tape shadow-lg">
+                    <p class="text-lg md:text-xl text-gray-300 font-bold mb-3 font-mono">> LEVEL_ <span class="text-white">A2 (Pre-Intermediate)</span></p>
+                    <p class="text-lg md:text-xl text-gray-300 font-bold mb-3 font-mono">> GRAMMAR_ <span class="text-garage-red">Verb + TO & Present Continuous</span></p>
+                    <p class="text-lg md:text-xl text-gray-300 font-bold font-mono">> THEME_ <span class="text-garage-tape">Starting Over 🔄</span></p>
+                </div>
+
+                <div class="bg-[#171717] p-5 rounded-lg border border-[#333] w-full max-w-4xl mx-auto text-center mt-4 z-20">
+                    <p class="text-gray-400 font-bold text-sm mb-2 font-display uppercase tracking-widest">Studio Instructions:</p>
+                    <p class="text-base md:text-lg text-gray-300">Navigate using the amp console. <strong class="text-white">Double-click</strong> any english word to trigger the WOLFFY Smart Dict!</p>
+                </div>
+            </section>
+
+            <!-- SLIDE 02: COVER ART -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 02 • The Record</h2>
+                <h1 class="text-4xl md:text-5xl lg:text-6xl font-black font-display text-white mb-6 z-20 text-center uppercase tracking-tight">Wasting Light (2011)</h1>
+                <div class="w-full max-w-md rounded-lg overflow-hidden shadow-[0_0_30px_rgba(0,0,0,0.8)] border-4 border-[#333] bg-black flex items-center justify-center z-20 mx-auto transition-transform duration-700 hover:scale-105">
+                    <img src="https://m.media-amazon.com/images/I/81bcusKozsL._UF1000,1000_QL80_.jpg" alt="Wasting Light Cover" class="w-full h-auto object-contain grayscale hover:grayscale-0 transition-all">
+                </div>
+            </section>
+
+            <!-- SLIDE 03: VIBE CHECK -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 03 • Warm Up</h2>
+                <h1 class="text-4xl md:text-5xl font-black font-display text-white mb-6 z-20 text-center uppercase">Vibe Check</h1>
+                <p class="text-xl md:text-2xl font-bold text-white mb-8 text-center z-20">How do you feel when you fail and have to <span class="text-garage-tape font-marker px-2">start over</span>?</p>
+                
+                <div class="space-y-3 w-full max-w-3xl mx-auto options-group z-20 font-display" data-correct="any">
+                    <button class="w-full text-left bg-garage-amp border-2 border-[#333] p-4 md:p-5 rounded-lg text-xl md:text-2xl font-bold hover:border-garage-tape mcq-btn flex items-center gap-4 text-gray-300" onclick="selectMCQ(this, 'correct', 'hub-track3')">
+                        <div class="w-10 h-10 bg-black rounded flex items-center justify-center text-xl shrink-0">😩</div> I feel very frustrated and sad.
+                    </button>
+                    <button class="w-full text-left bg-garage-amp border-2 border-[#333] p-4 md:p-5 rounded-lg text-xl md:text-2xl font-bold hover:border-garage-tape mcq-btn flex items-center gap-4 text-gray-300" onclick="selectMCQ(this, 'correct', 'hub-track3')">
+                        <div class="w-10 h-10 bg-black rounded flex items-center justify-center text-xl shrink-0">🤔</div> I stop and think about my mistakes.
+                    </button>
+                    <button class="w-full text-left bg-garage-amp border-2 border-[#333] p-4 md:p-5 rounded-lg text-xl md:text-2xl font-bold hover:border-garage-tape mcq-btn flex items-center gap-4 text-gray-300" onclick="selectMCQ(this, 'correct', 'hub-track3')">
+                        <div class="w-10 h-10 bg-black rounded flex items-center justify-center text-xl shrink-0">🚀</div> I feel ready to try again!
+                    </button>
+                </div>
+                <div class="hidden mt-6 p-4 border-l-4 border-garage-tape bg-[#111] rounded-r-lg w-full max-w-3xl mx-auto z-20 shadow-md" id="hub-track3">
+                    <p class="text-garage-tape font-mono text-xs mb-1 uppercase tracking-widest font-bold">Speaking Starter</p>
+                    <p class="text-white text-xl font-bold font-marker tracking-wide">"When I have to start over, I feel..."</p>
+                </div>
+            </section>
+
+            <!-- SLIDE 04: THE STORY -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 04 • Context</h2>
+                <h1 class="text-4xl md:text-5xl font-black font-display text-white mb-6 z-20 text-center uppercase">The Meaning</h1>
+                <div class="bg-garage-amp p-8 md:p-10 rounded-xl border border-[#333] text-center shadow-lg relative w-full max-w-3xl mx-auto z-20">
+                    <p class="text-xl md:text-2xl font-bold leading-relaxed text-white mb-6 font-display uppercase tracking-wide">This song is an anthem about <strong class="text-garage-red">not giving up</strong>.</p>
+                    <p class="text-lg md:text-xl text-gray-400 font-mono bg-black p-4 rounded-lg inline-block border border-gray-800">Dave Grohl wrote it about learning to survive, starting over, and keeping yourself alive when things get hard.</p>
+                </div>
+            </section>
+
+            <!-- SLIDE 05: TAPE VOCABULARY 1 -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 05 • Vocabulary</h2>
+                <h1 class="text-4xl md:text-5xl font-black font-display text-white mb-6 z-20 text-center uppercase">Masking Tape I</h1>
+                <p class="text-lg text-gray-400 mb-6 z-20 text-center font-mono">Click the tape to reveal the action verbs.</p>
+                
+                <div class="grid grid-cols-2 gap-6 w-full max-w-3xl mx-auto z-20 px-4">
+                    <div class="tape-card flex flex-col items-center justify-center h-32" onclick="revealTape(this, 'Start Over', 'To begin again from the start.', 'Have you ever started a project over?', 1)">
+                        <div class="text-4xl mb-2 tape-icon">🔄</div>
+                        <h4 class="text-2xl font-black uppercase tape-word text-center">Word 1</h4>
+                    </div>
+                    <div class="tape-card flex flex-col items-center justify-center h-32" onclick="revealTape(this, 'Wait', 'To stay where you are until something happens.', 'Do you hate waiting in line?', 1)">
+                        <div class="text-4xl mb-2 tape-icon">⏳</div>
+                        <h4 class="text-2xl font-black uppercase tape-word text-center">Word 2</h4>
+                    </div>
+                    <div class="tape-card flex flex-col items-center justify-center h-32" onclick="revealTape(this, 'Survive', 'To continue to live or exist.', 'How do you survive a busy week?', 1)">
+                        <div class="text-4xl mb-2 tape-icon">🛡️</div>
+                        <h4 class="text-2xl font-black uppercase tape-word text-center">Word 3</h4>
+                    </div>
+                    <div class="tape-card flex flex-col items-center justify-center h-32" onclick="revealTape(this, 'Burn', 'To destroy with fire.', 'What happens to paper in the fire?', 1)">
+                        <div class="text-4xl mb-2 tape-icon">🔥</div>
+                        <h4 class="text-2xl font-black uppercase tape-word text-center">Word 4</h4>
+                    </div>
+                </div>
+
+                <div id="tape-info-1" class="hidden mt-8 p-6 bg-[#111] border-l-4 border-garage-tape w-full max-w-3xl mx-auto text-left shadow-lg z-20 rounded-r-lg">
+                    <h3 id="t-title-1" class="text-3xl font-black font-display text-white mb-1 uppercase">Word</h3>
+                    <p id="t-def-1" class="text-gray-400 text-lg mb-3 font-mono">Definition</p>
+                    <p class="text-garage-tape text-sm font-bold font-mono">> <span id="t-q-1" class="text-white">Question</span></p>
+                </div>
+            </section>
+
+            <!-- SLIDE 06: TAPE VOCABULARY 2 -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 06 • Vocabulary</h2>
+                <h1 class="text-4xl md:text-5xl font-black font-display text-white mb-6 z-20 text-center uppercase">Masking Tape II</h1>
+                <p class="text-lg text-gray-400 mb-6 z-20 text-center font-mono">Click to reveal 4 more words.</p>
+                
+                <div class="grid grid-cols-2 gap-6 w-full max-w-3xl mx-auto z-20 px-4">
+                    <div class="tape-card flex flex-col items-center justify-center h-32" onclick="revealTape(this, 'Conqueror', 'A person who wins or takes control.', 'Who is a famous conqueror?', 2)">
+                        <div class="text-4xl mb-2 tape-icon">👑</div>
+                        <h4 class="text-2xl font-black uppercase tape-word text-center">Word 5</h4>
+                    </div>
+                    <div class="tape-card flex flex-col items-center justify-center h-32" onclick="revealTape(this, 'Pray', 'To speak to God.', 'Do you pray when you are scared?', 2)">
+                        <div class="text-4xl mb-2 tape-icon">🙏</div>
+                        <h4 class="text-2xl font-black uppercase tape-word text-center">Word 6</h4>
+                    </div>
+                    <div class="tape-card flex flex-col items-center justify-center h-32" onclick="revealTape(this, 'Grave', 'A place where a dead person is buried.', 'Are graveyards scary at night?', 2)">
+                        <div class="text-4xl mb-2 tape-icon">🪦</div>
+                        <h4 class="text-2xl font-black uppercase tape-word text-center">Word 7</h4>
+                    </div>
+                    <div class="tape-card flex flex-col items-center justify-center h-32" onclick="revealTape(this, 'Fire', 'Hot, bright flames.', 'Do you like sitting by a fire?', 2)">
+                        <div class="text-4xl mb-2 tape-icon">🏕️</div>
+                        <h4 class="text-2xl font-black uppercase tape-word text-center">Word 8</h4>
+                    </div>
+                </div>
+
+                <div id="tape-info-2" class="hidden mt-8 p-6 bg-[#111] border-l-4 border-garage-tape w-full max-w-3xl mx-auto text-left shadow-lg z-20 rounded-r-lg">
+                    <h3 id="t-title-2" class="text-3xl font-black font-display text-white mb-1 uppercase">Word</h3>
+                    <p id="t-def-2" class="text-gray-400 text-lg mb-3 font-mono">Definition</p>
+                    <p class="text-garage-tape text-sm font-bold font-mono">> <span id="t-q-2" class="text-white">Question</span></p>
+                </div>
+            </section>
+
+            <!-- SLIDE 07: PRE-LISTENING -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 07 • System Check</h2>
+                <h1 class="text-4xl md:text-5xl font-black font-display text-white mb-6 z-20 text-center uppercase">The Setup</h1>
+                <div class="bg-garage-amp p-8 md:p-12 rounded-xl border border-[#333] text-center max-w-3xl w-full relative z-20 shadow-xl">
+                    <p class="text-xl md:text-2xl font-bold leading-relaxed text-white mb-6">The video is a parody of a famous movie.</p>
+                    <p class="text-lg md:text-xl text-garage-tape font-mono">Pay attention: Why does the singer leave his car and start walking?</p>
+                </div>
+            </section>
+
+            <!-- SLIDE 08: THE VIDEO -->
+            <section class="slide h-full w-full">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 08 • Playing</h2>
+                <h1 class="text-4xl md:text-5xl font-black font-display text-white mb-6 z-20 text-center uppercase tracking-wide">Official Video</h1>
+                <div class="w-full max-w-4xl mx-auto rounded-lg overflow-hidden border-4 border-[#333] bg-black shadow-lg relative min-h-[250px] md:min-h-[400px] z-20">
+                    <iframe class="absolute inset-0 w-full h-full" src="https://www.youtube.com/embed/4PkcfQtibmU?rel=0" frameborder="0" allowfullscreen></iframe>
+                </div>
+            </section>
+
+            <!-- SLIDE 09: LISTENING CHECK -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 09 • Quiz</h2>
+                <h1 class="text-4xl md:text-5xl font-black font-display text-white mb-6 z-20 text-center uppercase">Listening Check</h1>
+                <p class="text-xl md:text-2xl font-bold text-white mb-8 text-center z-20 font-mono">In the chorus, what is he <span class="text-garage-red">learning to do again</span>?</p>
+                
+                <div class="flex flex-col md:flex-row justify-center gap-4 z-20 w-full max-w-3xl mx-auto options-group font-display">
+                    <button class="w-full md:w-1/2 bg-garage-amp border-2 border-[#333] p-6 rounded-lg text-2xl font-black hover:border-garage-red transition-colors uppercase mcq-btn" onclick="selectMCQ(this, 'correct', 'listen-hub')">
+                        WALK
+                    </button>
+                    <button class="w-full md:w-1/2 bg-garage-amp border-2 border-[#333] p-6 rounded-lg text-2xl font-black hover:border-garage-red transition-colors uppercase mcq-btn" onclick="selectMCQ(this, 'wrong')">
+                        FLY
+                    </button>
+                </div>
+                <div id="listen-hub" class="hidden mt-6 p-4 md:p-6 border-l-4 border-garage-red bg-garage-red/10 font-mono font-bold text-white w-full max-w-3xl mx-auto text-center text-lg z-20 rounded-r-lg">
+                    > Correct! "I'm learning to walk again."
+                </div>
+            </section>
+
+            <!-- SLIDE 10: LYRICS 1 -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 10 • Reading</h2>
+                <h1 class="text-4xl md:text-5xl font-black font-display text-white mb-6 z-20 text-center uppercase">The Chorus</h1>
+                <p class="text-lg text-gray-400 font-mono mb-6 z-20 text-center">Click on the <span class="text-garage-tape font-bold">yellow words</span> for Insights!</p>
+                
+                <div class="w-full max-w-3xl mx-auto flex-1 bg-garage-amp border border-[#333] rounded-xl p-8 md:p-12 overflow-y-auto text-center shadow-lg z-20 flex flex-col justify-center">
+                    <div class="space-y-6 text-2xl md:text-4xl font-black font-display text-white leading-tight uppercase">
+                        <p>I'm <span class="lyric-highlight" onclick="openLyricInsight('learning-to')">learning to</span> walk again</p>
+                        <p>I believe I've <span class="lyric-highlight" onclick="openLyricInsight('waited')">waited</span> long enough</p>
+                        <p>Where do I <span class="lyric-highlight" onclick="openLyricInsight('begin')">begin</span>?</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SLIDE 11: LYRICS 2 -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 11 • Reading</h2>
+                <h1 class="text-4xl md:text-5xl font-black font-display text-white mb-6 z-20 text-center uppercase">The Bridge</h1>
+                <div class="w-full max-w-3xl mx-auto flex-1 bg-garage-amp border border-[#333] rounded-xl p-8 md:p-12 overflow-y-auto text-center shadow-lg z-20 flex flex-col justify-center">
+                    <div class="space-y-6 text-2xl md:text-4xl font-black font-display text-white leading-tight uppercase">
+                        <p>I never <span class="lyric-highlight" onclick="openLyricInsight('want-to')">want to</span> die</p>
+                        <p>I'm on my knees</p>
+                        <p>I never <span class="lyric-highlight" onclick="openLyricInsight('want-to')">want to</span> leave</p>
+                        <p>I never say goodbye</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SLIDE 12: GRAMMAR INTRO (VERB + TO) -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 12 • Grammar</h2>
+                <h1 class="text-4xl md:text-6xl font-black font-display text-white mb-4 z-20 text-center uppercase tracking-tight">The Cable Link</h1>
+                <p class="text-lg md:text-xl text-gray-400 mb-8 text-center z-20 font-mono">Connect the main action to the second action using "TO".</p>
+                
+                <div class="bg-garage-amp p-6 md:p-12 rounded-xl border border-[#333] shadow-lg relative w-full max-w-4xl mx-auto z-20 flex flex-col items-center">
+                    
+                    <div class="flex flex-col md:flex-row items-center justify-center gap-4 w-full">
+                        <div class="bg-black border-2 border-[#444] p-6 rounded-lg w-full md:w-1/3 text-center">
+                            <p class="text-gray-400 font-mono text-sm mb-2 uppercase">Main Verb</p>
+                            <p class="text-3xl font-black text-white font-display uppercase">I LEARN</p>
+                        </div>
+                        
+                        <div class="flex items-center text-4xl text-garage-red font-black">
+                            <i class="fa-solid fa-link"></i> <span class="mx-2">TO</span> <i class="fa-solid fa-link"></i>
+                        </div>
+
+                        <div class="bg-black border-2 border-[#444] p-6 rounded-lg w-full md:w-1/3 text-center">
+                            <p class="text-gray-400 font-mono text-sm mb-2 uppercase">Action</p>
+                            <p class="text-3xl font-black text-white font-display uppercase">WALK</p>
+                        </div>
+                    </div>
+
+                    <div class="mt-8 text-center bg-[#111] w-full p-4 rounded border border-gray-800">
+                        <p class="text-2xl font-bold font-mono">"I learn <span class="text-garage-red">TO</span> walk."</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SLIDE 13: GRAMMAR DRILL (WANT TO) -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 13 • Practice</h2>
+                <h1 class="text-4xl md:text-6xl font-black font-display text-white mb-6 z-20 text-center uppercase">Connect the cable</h1>
+                <p class="text-lg md:text-xl text-gray-400 mb-6 font-medium text-center z-20 font-mono">Which word links the two actions?</p>
+                <div class="text-2xl md:text-4xl font-black mb-8 bg-[#111] p-8 md:p-10 rounded-xl text-center text-white border border-[#333] w-full max-w-3xl mx-auto z-20 shadow-lg font-display uppercase tracking-wider">
+                    "I want <span class="text-garage-red border-b-4 border-garage-red pb-1 px-4">_______</span> die."
+                </div>
+                <div class="grid grid-cols-2 gap-4 md:gap-6 w-full max-w-3xl mx-auto options-group z-20 font-display">
+                    <button class="bg-garage-amp border-2 border-[#333] p-6 rounded-lg text-2xl md:text-3xl font-black text-white hover:border-garage-red mcq-btn" onclick="selectMCQ(this, 'correct', 'hub-dr1')">TO</button>
+                    <button class="bg-garage-amp border-2 border-[#333] p-6 rounded-lg text-2xl md:text-3xl font-black text-white hover:border-garage-red mcq-btn" onclick="selectMCQ(this, 'wrong')">FOR</button>
+                </div>
+                <div class="hidden mt-6 p-4 md:p-6 bg-emerald-500/10 border-l-4 border-emerald-500 font-mono font-bold text-emerald-500 w-full max-w-3xl mx-auto text-center text-lg md:text-xl z-20 rounded-r-lg" id="hub-dr1">
+                    > Correct! Want + TO + Action.
+                </div>
+            </section>
+
+            <!-- SLIDE 14: GRAMMAR 2 (PRESENT CONT. PROCESS) -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 14 • Grammar</h2>
+                <h1 class="text-4xl md:text-6xl font-black font-display text-white mb-4 z-20 text-center uppercase">Life Processes</h1>
+                <p class="text-lg md:text-xl text-gray-400 mb-8 text-center z-20 font-mono">Present Continuous is not just for "Right Now". It's for a process happening <strong class="text-white">These Days</strong>.</p>
+                
+                <div class="bg-garage-amp p-8 md:p-10 rounded-xl border border-[#333] shadow-lg relative w-full max-w-4xl mx-auto z-20">
+                    <div class="flex flex-col gap-6">
+                        <div class="bg-[#111] p-6 rounded-lg border-l-4 border-garage-tape">
+                            <p class="text-3xl font-black font-display text-white uppercase tracking-wider mb-2">"I <span class="text-garage-tape">am learning</span> to walk."</p>
+                            <p class="text-gray-400 font-mono text-sm">He isn't literally walking right now. He is in the <strong class="text-white">process</strong> of changing his life.</p>
+                        </div>
+                        <div class="bg-[#111] p-6 rounded-lg border-l-4 border-garage-tape">
+                            <p class="text-3xl font-black font-display text-white uppercase tracking-wider mb-2">"I <span class="text-garage-tape">am studying</span> English."</p>
+                            <p class="text-gray-400 font-mono text-sm">This is a process happening in your life these days.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SLIDE 15: THE AMP SWITCH (FACT VS PROCESS) -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 15 • Interactive</h2>
+                <h1 class="text-4xl md:text-6xl font-black font-display text-white mb-6 z-20 text-center uppercase">The Amp Switch</h1>
+                <p class="text-lg md:text-xl text-gray-400 mb-6 text-center z-20 font-mono">Slide the button to change Fact to Process.</p>
+                
+                <div class="bg-garage-amp p-6 md:p-10 rounded-xl border border-[#333] shadow-lg relative w-full max-w-3xl mx-auto z-20 flex flex-col items-center">
+                    
+                    <!-- Display Screen -->
+                    <div class="bg-[#050505] border-2 border-gray-800 w-full rounded-lg h-32 md:h-40 mb-8 flex flex-col items-center justify-center relative overflow-hidden shadow-inner">
+                        
+                        <!-- Fact Text -->
+                        <div id="text-reality" class="absolute inset-0 flex flex-col items-center justify-center transition-all duration-300">
+                            <p class="text-3xl md:text-5xl font-black font-display text-white uppercase tracking-widest">I <span class="text-gray-500">learn</span> to walk.</p>
+                            <span class="text-[10px] md:text-xs text-gray-500 uppercase tracking-widest mt-4 font-mono border border-gray-600 px-2 py-1 rounded">General Fact</span>
+                        </div>
+
+                        <!-- Process Text -->
+                        <div id="text-imagination" class="absolute inset-0 flex flex-col items-center justify-center transition-all duration-300 opacity-0 scale-90 pointer-events-none">
+                            <p class="text-3xl md:text-5xl font-black font-display text-white uppercase tracking-widest">I <span class="text-garage-red">am learning</span> to walk.</p>
+                            <span class="text-[10px] md:text-xs text-garage-red uppercase tracking-widest mt-4 bg-garage-red/10 border border-garage-red px-2 py-1 rounded font-bold font-mono">Life Process</span>
+                        </div>
+                    </div>
+
+                    <!-- Fader -->
+                    <div class="w-full flex items-center justify-center gap-4 md:gap-6 font-display text-xl font-bold text-gray-500 uppercase">
+                        <span>Fact</span>
+                        <div id="mixer-track" class="toggle-switch" onclick="toggleMachine()">
+                            <div id="machine-knob" class="toggle-knob"></div>
+                        </div>
+                        <span class="text-garage-red">Process</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SLIDE 16: SENTENCE BUILDER -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 16 • Minigame</h2>
+                <h1 class="text-4xl md:text-6xl font-black font-display text-white mb-4 z-20 text-center uppercase">Pedalboard</h1>
+                <p class="text-lg md:text-xl text-gray-400 mb-8 text-center z-20 font-mono">> Step on the pedals to build the lyric.</p>
+                
+                <div class="bg-[#111] p-8 md:p-10 rounded-xl border-4 border-[#222] shadow-lg text-center w-full max-w-4xl mx-auto z-20 relative">
+                    <div class="text-2xl md:text-4xl font-bold mb-10 text-white font-mono flex flex-wrap justify-center items-center gap-y-4 md:gap-y-6 leading-loose uppercase">
+                        "<span class="pedal-blank" id="p-blank1" onclick="returnPedal(1)"></span> 
+                         <span class="pedal-blank" id="p-blank2" onclick="returnPedal(2)"></span> 
+                         <span class="pedal-blank" id="p-blank3" onclick="returnPedal(3)"></span> 
+                         <span class="pedal-blank" id="p-blank4" onclick="returnPedal(4)"></span> 
+                         <span class="pedal-blank" id="p-blank5" onclick="returnPedal(5)"></span>"
+                    </div>
+                    <div class="flex gap-3 md:gap-4 justify-center flex-wrap" id="pedal-bank">
+                        <div class="pedal-piece text-lg md:text-xl" onclick="fillPedal(this, 'learning')">learning</div>
+                        <div class="pedal-piece text-lg md:text-xl" onclick="fillPedal(this, 'walk')">walk</div>
+                        <div class="pedal-piece text-lg md:text-xl" onclick="fillPedal(this, 'I\\'m')">I'm</div>
+                        <div class="pedal-piece text-lg md:text-xl" onclick="fillPedal(this, 'again')">again</div>
+                        <div class="pedal-piece text-lg md:text-xl" onclick="fillPedal(this, 'to')">to</div>
+                    </div>
+                </div>
+                <div id="pedal-hub" class="hidden mt-6 p-4 md:p-6 bg-emerald-500/10 border-l-4 border-emerald-500 text-emerald-500 font-mono font-bold text-xl w-full max-w-4xl mx-auto text-center rounded-r-lg z-20">
+                    > SIGNAL CLEAR! "I'm learning to walk again"
+                </div>
+            </section>
+
+            <!-- SLIDE 17: SYNONYM MATCH -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 17 • Practice</h2>
+                <h1 class="text-3xl md:text-5xl font-black font-display text-white mb-6 text-center z-20 uppercase">Match the Synonym</h1>
+                <p class="text-lg md:text-xl text-gray-400 mb-6 font-medium text-center z-20 font-mono">Which word means the same as <strong class="text-garage-tape">Start over</strong>?</p>
+                <div class="text-2xl md:text-4xl font-bold mb-8 bg-garage-amp p-8 md:p-10 rounded-xl text-center text-white border border-[#333] w-full max-w-3xl mx-auto z-20 shadow-lg font-mono uppercase">
+                    "I want to <span class="text-garage-red border-b-4 border-garage-red pb-1 px-4">_______</span>."
+                </div>
+                <div class="grid grid-cols-2 gap-4 md:gap-6 w-full max-w-3xl mx-auto options-group z-20 font-display">
+                    <button class="bg-garage-amp border-2 border-[#333] p-6 rounded-lg text-2xl font-black text-white hover:border-garage-red mcq-btn shadow-md uppercase" onclick="selectMCQ(this, 'correct', 'hub-voc1')">Begin again</button>
+                    <button class="bg-garage-amp border-2 border-[#333] p-6 rounded-lg text-2xl font-black text-white hover:border-garage-red mcq-btn shadow-md uppercase" onclick="selectMCQ(this, 'wrong')">Wait</button>
+                </div>
+                <div class="hidden mt-6 p-4 bg-emerald-500/10 border-l-4 border-emerald-500 font-mono font-bold text-emerald-500 w-full max-w-3xl mx-auto text-center text-lg z-20 rounded-r-lg" id="hub-voc1">
+                    > Correct! "Start over" = "Begin again".
+                </div>
+            </section>
+
+            <!-- SLIDE 18: ODD ONE OUT -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 18 • Minigame</h2>
+                <h1 class="text-3xl md:text-5xl font-black font-display text-white mb-6 text-center z-20 uppercase">Odd One Out</h1>
+                <p class="text-lg md:text-xl text-gray-400 mb-6 font-medium text-center z-20 font-mono">Which word is <strong class="text-garage-red">NOT</strong> an action of communication?</p>
+                <div class="grid grid-cols-2 gap-4 md:gap-6 w-full max-w-2xl mx-auto relative z-20 font-display uppercase">
+                    <button onclick="oddCheck(this, false)" class="bg-garage-amp p-6 rounded-lg font-black text-xl md:text-2xl border-2 border-[#333] mcq-btn shadow-md text-white">Talk</button>
+                    <button onclick="oddCheck(this, false)" class="bg-garage-amp p-6 rounded-lg font-black text-xl md:text-2xl border-2 border-[#333] mcq-btn shadow-md text-white">Pray</button>
+                    <button onclick="oddCheck(this, true)" class="bg-garage-amp p-6 rounded-lg font-black text-xl md:text-2xl border-2 border-[#333] mcq-btn shadow-md text-white">Table</button>
+                    <button onclick="oddCheck(this, false)" class="bg-garage-amp p-6 rounded-lg font-black text-xl md:text-2xl border-2 border-[#333] mcq-btn shadow-md text-white">Whisper</button>
+                </div>
+                <div id="odd-hub" class="hidden mt-8 p-4 bg-emerald-500/10 border-l-4 border-emerald-500 text-emerald-500 font-bold text-lg text-center rounded-r-lg w-full max-w-2xl mx-auto z-20 font-mono">> Correct! "Table" is an object.</div>
+            </section>
+
+            <!-- SLIDE 19: BAMBOOZLE -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 19 • Rapid Fire</h2>
+                <h1 class="text-4xl md:text-6xl font-black font-display text-white mb-6 z-20 text-center uppercase">Bamboozle Mode</h1>
+                <p class="text-lg md:text-xl text-gray-400 mb-6 text-center z-20 font-mono">Answer 2 consecutive True/False questions.</p>
+                
+                <div id="rq1" class="bg-garage-amp border-t-4 border-garage-red p-8 md:p-10 rounded-lg text-center w-full max-w-3xl shadow-lg z-20 mx-auto transition-all">
+                    <p class="font-bold text-2xl mb-8 text-white font-mono">We say "I want die" (without TO).</p>
+                    <div class="flex gap-4 justify-center font-display uppercase">
+                        <button onclick="rqCheck(1, false)" class="w-32 bg-[#111] border-2 border-[#333] text-white py-3 rounded font-black text-xl hover:border-garage-red transition-colors">True</button>
+                        <button onclick="rqCheck(1, true)" class="w-32 bg-[#111] border-2 border-[#333] text-white py-3 rounded font-black text-xl hover:border-garage-red transition-colors">False</button>
+                    </div>
+                </div>
+                <div id="rq2" class="hidden bg-garage-amp border-t-4 border-garage-red p-8 md:p-10 rounded-lg text-center w-full max-w-3xl shadow-lg z-20 mx-auto transition-all">
+                    <p class="font-bold text-2xl mb-8 text-white font-mono">"I am learning" means it is a process happening these days.</p>
+                    <div class="flex gap-4 justify-center font-display uppercase">
+                        <button onclick="rqCheck(2, true)" class="w-32 bg-[#111] border-2 border-[#333] text-white py-3 rounded font-black text-xl hover:border-garage-red transition-colors">True</button>
+                        <button onclick="rqCheck(2, false)" class="w-32 bg-[#111] border-2 border-[#333] text-white py-3 rounded font-black text-xl hover:border-garage-red transition-colors">False</button>
+                    </div>
+                </div>
+                <div id="rq-hub" class="hidden mt-6 font-black text-3xl md:text-4xl text-garage-tape z-20 text-center font-display uppercase tracking-widest drop-shadow-md">🏆 GRAMMAR MASTER!</div>
+            </section>
+
+            <!-- SLIDE 20: SPEAKING 1 -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 20 • Speaking</h2>
+                <h1 class="text-4xl md:text-6xl font-black font-display text-white mb-6 z-20 text-center uppercase">Garage Mic I</h1>
+                
+                <div class="flex flex-col lg:flex-row gap-6 items-stretch w-full max-w-5xl z-20">
+                    <!-- Question Side -->
+                    <div class="flex-1 bg-garage-amp p-8 rounded-xl border-2 border-[#333] flex flex-col justify-center items-center text-center shadow-lg relative">
+                        <div class="w-16 h-16 bg-black rounded flex items-center justify-center border-2 border-garage-red mb-6 absolute -top-8 shadow-[0_0_15px_rgba(239,68,68,0.4)]">
+                            <i class="fa-solid fa-microphone text-2xl text-garage-red"></i>
+                        </div>
+                        <p class="text-3xl md:text-4xl font-black font-display text-white leading-tight uppercase">What is something new you <span class="text-garage-red">are learning to</span> do these days?</p>
+                    </div>
+
+                    <!-- Answer Side -->
+                    <div class="flex-1 bg-[#0a0a0a] p-8 rounded-xl border-2 border-dashed border-gray-700 flex flex-col items-center justify-center text-center relative transition-colors duration-500" id="record-panel1">
+                        <span class="text-xs font-bold uppercase tracking-[0.2em] text-gray-500 mb-4 font-mono"><i class="fa-solid fa-eye mr-2"></i> Complete and read:</span>
+                        
+                        <div class="bg-garage-amp p-6 rounded-lg w-full mb-6 border border-[#333]">
+                            <p class="text-xl md:text-2xl font-bold text-white font-mono leading-relaxed">"I <span class="text-garage-red">am learning to</span> _________."</p>
+                        </div>
+                        
+                        <button id="record-btn1" onclick="startRecord(1)" class="w-20 h-20 rounded bg-black text-garage-red flex items-center justify-center text-2xl shadow-[0_0_15px_rgba(239,68,68,0.3)] transition-all hover:scale-110 mb-3 border-2 border-garage-red">
+                            <i class="fa-solid fa-microphone"></i>
+                        </button>
+                        <span id="record-text1" class="text-sm font-bold text-gray-500 font-mono uppercase tracking-widest">Click to record</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SLIDE 21: SPEAKING 2 -->
+            <section class="slide">
+                <h2 class="font-bold text-garage-red font-mono tracking-widest uppercase text-xs mb-3 z-20 text-center">Track 21 • Speaking</h2>
+                <h1 class="text-4xl md:text-6xl font-black font-display text-white mb-6 z-20 text-center uppercase">Garage Mic II</h1>
+                
+                <div class="flex flex-col lg:flex-row gap-6 items-stretch w-full max-w-5xl z-20">
+                    <div class="flex-1 bg-garage-amp p-8 rounded-xl border-2 border-[#333] flex flex-col justify-center items-center text-center shadow-lg relative">
+                        <div class="w-16 h-16 bg-black rounded flex items-center justify-center border-2 border-garage-tape mb-6 absolute -top-8 shadow-[0_0_15px_rgba(254,240,138,0.4)]">
+                            <i class="fa-solid fa-rotate-right text-2xl text-garage-tape"></i>
+                        </div>
+                        <p class="text-3xl md:text-4xl font-black font-display text-white leading-tight uppercase">Have you ever had to <span class="text-garage-tape">start over</span> in your life?</p>
+                        <p class="text-gray-400 font-mono text-sm mt-4">(A new school, a new job, a new city...)</p>
+                    </div>
+
+                    <div class="flex-1 bg-[#0a0a0a] p-8 rounded-xl border-2 border-dashed border-gray-700 flex flex-col items-center justify-center text-center relative transition-colors duration-500" id="record-panel2">
+                        <span class="text-xs font-bold uppercase tracking-[0.2em] text-gray-500 mb-4 font-mono"><i class="fa-solid fa-eye mr-2"></i> Complete and read:</span>
+                        
+                        <div class="bg-garage-amp p-6 rounded-lg w-full mb-6 border border-[#333]">
+                            <p class="text-xl md:text-2xl font-bold text-white font-mono leading-relaxed">"Yes, I had to <span class="text-garage-tape">start over</span> when I _________."</p>
+                        </div>
+                        
+                        <button id="record-btn2" onclick="startRecord(2)" class="w-20 h-20 rounded bg-black text-garage-tape flex items-center justify-center text-2xl shadow-[0_0_15px_rgba(254,240,138,0.3)] transition-all hover:scale-110 mb-3 border-2 border-garage-tape">
+                            <i class="fa-solid fa-microphone"></i>
+                        </button>
+                        <span id="record-text2" class="text-sm font-bold text-gray-500 font-mono uppercase tracking-widest">Click to record</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SLIDE 22: REVIEW & END -->
+            <section class="slide">
+                <div class="text-center z-20 flex flex-col items-center">
+                    <div class="w-32 h-32 md:w-48 md:h-48 bg-garage-amp rounded-full flex items-center justify-center border-4 border-garage-red mb-8 shadow-[0_0_30px_rgba(239,68,68,0.4)]">
+                        <span class="text-garage-red font-black font-display text-4xl md:text-6xl uppercase tracking-tighter">WOLFFY</span>
+                    </div>
+                    <h1 class="text-4xl md:text-6xl font-black font-display text-white mb-4 uppercase">Show's Over</h1>
+                    <p class="text-lg md:text-xl font-medium text-gray-400 mb-10 font-mono">"I never want to die." Keep walking!</p>
+                    <button onclick="goToSlide(0)" class="bg-[#111] border-2 border-white text-white font-bold font-display text-xl px-12 py-4 rounded hover:bg-white hover:text-black transition-colors uppercase tracking-widest">ENCORE (Restart)</button>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- ================= FIXED BOTTOM DASHBOARD ================= -->
+    <footer class="fixed bottom-0 left-0 w-full h-[90px] lg:h-[110px] bg-[#0a0a0a] border-t-2 border-[#222] shadow-[0_-10px_30px_rgba(0,0,0,0.8)] z-50 flex items-center justify-between px-3 lg:px-8">
+        
+        <!-- Left: Mini Tape -->
+        <div class="flex items-center gap-3 lg:gap-6 w-1/3">
+            <div class="relative w-12 h-12 lg:w-16 lg:h-16 shrink-0">
+                <div id="vinyl-record" class="absolute inset-0 rounded-full bg-black border-2 border-[#333] flex items-center justify-center overflow-hidden tape-spin shadow-inner">
+                    <img src="https://m.media-amazon.com/images/I/81bcusKozsL._UF1000,1000_QL80_.jpg" class="w-full h-full object-cover grayscale opacity-80">
+                </div>
+            </div>
+            <div class="hidden lg:flex flex-col justify-center bg-garage-amp border border-[#333] rounded px-3 py-2 shadow-inner w-40">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="text-garage-tape font-mono text-[10px] font-bold tracking-widest uppercase" id="lcd-text">TAPE_01</span>
+                    <span class="text-gray-500 font-mono text-[9px]" id="lcd-time">0:00</span>
+                </div>
+                <div class="w-full bg-[#000] h-1.5 rounded overflow-hidden mb-1 border border-[#222]">
+                    <div id="lcd-progress" class="h-full bg-garage-red w-0 transition-all duration-300"></div>
+                </div>
+                <p class="text-white font-bold text-xs truncate font-sans uppercase">Walk</p>
+            </div>
+        </div>
+
+        <!-- Center: Playback Controls -->
+        <div class="flex flex-col items-center justify-center gap-1 w-1/3">
+            <div class="flex items-center gap-3 lg:gap-6">
+                <button onclick="prevSlide()" id="btn-prev" class="chunky-btn p-2 lg:p-3 rounded disabled:opacity-50 flex items-center justify-center text-gray-400 hover:text-white">
+                    <i class="fa-solid fa-backward-step text-sm lg:text-base"></i>
+                </button>
+                
+                <button onclick="togglePlayPause()" class="chunky-btn w-12 h-12 lg:w-14 lg:h-14 rounded flex items-center justify-center border-garage-red text-garage-red">
+                    <i id="icon-play" class="fa-solid fa-play ml-1 hidden text-xl"></i>
+                    <i id="icon-pause" class="fa-solid fa-pause text-xl"></i>
+                </button>
+
+                <button onclick="nextSlide()" id="btn-next" class="chunky-btn p-2 lg:p-3 rounded disabled:opacity-50 flex items-center justify-center text-gray-400 hover:text-white">
+                    <i class="fa-solid fa-forward-step text-sm lg:text-base"></i>
+                </button>
+            </div>
+            <span class="text-[8px] lg:text-[10px] text-gray-600 font-mono tracking-widest uppercase font-bold mt-1">WOLFFY powered by Wolf Labs</span>
+        </div>
+
+        <!-- Right: Tools -->
+        <div class="flex items-center justify-end gap-2 lg:gap-4 w-1/3">
+            <button onclick="toggleWhiteboard()" class="chunky-btn p-2 lg:p-3 rounded flex items-center justify-center group" title="Teacher Terminal">
+                <i class="fa-solid fa-terminal text-gray-400 group-hover:text-white text-base lg:text-lg"></i>
+            </button>
+            <button onclick="toggleDictSidebar()" class="chunky-btn p-2 lg:p-3 rounded flex items-center justify-center group" title="Smart Dictionary">
+                <i class="fa-solid fa-book text-gray-400 group-hover:text-white text-base lg:text-lg"></i>
+            </button>
+            <button onclick="toggleFullScreen()" class="chunky-btn p-2 lg:p-3 rounded hidden md:flex items-center justify-center group" title="Fullscreen">
+                <i class="fa-solid fa-expand text-gray-400 group-hover:text-white text-base lg:text-lg"></i>
+            </button>
+        </div>
+    </footer>
+
+    <!-- ================= SMART DICT (Right Panel) ================= -->
+    <aside id="dictPanel" class="fixed top-0 right-0 h-full w-full md:w-[400px] bg-garage-amp border-l-2 border-[#333] text-white z-[60] transform translate-x-full transition-transform duration-500 flex flex-col shadow-2xl pb-[120px]">
+        <div class="p-4 lg:p-6 border-b border-[#333] flex justify-between items-center bg-[#0a0a0a]">
+            <h2 class="text-xl lg:text-2xl font-black font-display text-white flex items-center gap-3 uppercase">
+                <i class="fa-solid fa-book text-garage-tape"></i> DICTIONARY
+            </h2>
+            <button onclick="toggleDictSidebar(false)" class="text-gray-500 hover:text-white text-xl lg:text-2xl"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="p-6 flex-1 overflow-y-auto hide-scroll" id="dict-content">
+            <div class="flex flex-col items-center justify-center h-full text-center opacity-50">
+                <i class="fa-solid fa-arrow-pointer text-4xl lg:text-5xl mb-6 text-garage-tape"></i>
+                <p class="text-lg lg:text-xl font-mono">Double-click any english word to translate.</p>
+                <p class="mt-4 text-xs lg:text-sm font-mono text-gray-500">Or type below:</p>
+                <input type="text" class="mt-2 bg-[#000] border border-[#333] rounded px-4 py-2 lg:py-3 w-full text-center outline-none focus:border-garage-tape text-white font-mono" placeholder="> Type word + Enter" onkeypress="if(event.key === 'Enter') fetchDict(this.value)">
+            </div>
+        </div>
+    </aside>
+
+    <!-- ================= TEACHER TOOLS (Left Panel) ================= -->
+    <aside id="whiteboardPanel" class="fixed top-0 left-0 h-full w-full md:w-[450px] bg-garage-amp border-r-2 border-[#333] text-white z-[60] transform -translate-x-full transition-transform duration-500 flex flex-col shadow-2xl pb-[120px]">
+        <div class="p-4 lg:p-6 border-b border-[#333] flex justify-between items-center bg-[#0a0a0a]">
+            <h2 class="text-xl lg:text-2xl font-black font-display text-gray-300 uppercase tracking-widest">Teacher Terminal</h2>
+            <button onclick="toggleWhiteboard(false)" class="text-gray-500 hover:text-white text-xl lg:text-2xl"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        
+        <div class="p-4 lg:p-6 border-b border-[#333] bg-[#111]">
+            <span class="text-xs font-bold text-gray-500 uppercase tracking-widest block mb-4 font-mono">> Execute Praise Protocol</span>
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="triggerPraise('EPIC! 🎸', 'Target neutralized!')" class="border-2 border-garage-red text-garage-red font-bold py-2 lg:py-3 rounded text-xs lg:text-sm hover:bg-garage-red hover:text-black transition-colors font-mono">EPIC!</button>
+                <button onclick="triggerPraise('LEGENDARY! 🤘', 'Mission complete!')" class="border-2 border-garage-tape text-garage-tape font-bold py-2 lg:py-3 rounded text-xs lg:text-sm hover:bg-garage-tape hover:text-black transition-colors font-mono">LEGENDARY!</button>
+            </div>
+        </div>
+
+        <div class="flex-1 p-6 bg-[#0a0a0a]">
+            <textarea id="teacher-notepad" class="w-full h-full bg-transparent text-gray-300 text-base lg:text-lg font-mono outline-none resize-none leading-relaxed placeholder:text-gray-700" placeholder="> Awaiting input... write notes here..."></textarea>
+        </div>
+    </aside>
+
+    <!-- ================= PRAISE OVERLAY ================= -->
+    <div id="praise-overlay" class="fixed inset-0 z-[100] flex items-center justify-center pointer-events-none opacity-0 transition-opacity duration-300 bg-[#0a0a0a]/90 backdrop-blur-sm">
+        <div id="praise-card" class="bg-garage-amp border-2 border-garage-red p-8 md:p-16 rounded-xl text-center transform scale-50 transition-all duration-500 shadow-[0_0_50px_rgba(239,68,68,0.4)] flex flex-col items-center">
+            <h1 id="praise-main" class="text-5xl md:text-8xl font-black font-display text-white mb-4 md:mb-6 tracking-tight uppercase">EPIC!</h1>
+            <p id="praise-sub" class="text-lg md:text-2xl text-black bg-garage-red px-4 md:px-6 py-2 font-bold font-mono uppercase tracking-widest rounded">Target Neutralized!</p>
+        </div>
+    </div>
+
+    <!-- ================= LYRIC INSIGHTS OVERLAY ================= -->
+    <div id="lyric-insight-overlay" class="fixed inset-0 z-[100] flex items-center justify-center bg-[#0a0a0a]/90 backdrop-blur-md opacity-0 pointer-events-none transition-opacity duration-300 p-4">
+        <div id="lyric-insight-card" class="bg-garage-amp border-2 border-garage-tape rounded-xl p-6 lg:p-12 max-w-2xl w-full shadow-[0_0_50px_rgba(254,240,138,0.2)] transform scale-95 transition-transform duration-300 relative">
+            <button onclick="closeLyricInsight()" class="absolute top-4 right-4 lg:top-6 lg:right-6 text-gray-400 hover:text-white transition-colors bg-[#111] border border-[#333] w-8 h-8 lg:w-10 lg:h-10 rounded flex items-center justify-center font-mono">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="mb-4 lg:mb-6"><span class="px-2 py-1 lg:px-3 rounded text-[10px] lg:text-xs font-bold uppercase tracking-widest text-black bg-garage-tape font-mono">Grammar / Vocab</span></div>
+            <h2 id="insight-title" class="text-2xl lg:text-4xl font-black font-display text-white mb-4 lg:mb-6 uppercase">Title</h2>
+            <p id="insight-explanation" class="text-base lg:text-xl text-gray-300 leading-relaxed mb-6 lg:mb-10 border-l-4 border-garage-tape pl-4 lg:pl-6 bg-[#000] py-3 lg:py-4 pr-4 rounded-r font-sans">Exp</p>
+            <div class="bg-[#111] p-6 lg:p-8 rounded-lg border border-[#333]">
+                <p id="insight-question" class="text-lg lg:text-xl font-bold text-garage-red mb-4 lg:mb-6 font-mono">> Question?</p>
+                <div id="insight-options" class="flex flex-col gap-3 lg:gap-4"></div>
+                <div id="insight-feedback" class="hidden mt-6 lg:mt-8 text-center text-emerald-500 font-black text-xl lg:text-2xl animate-pulse font-display uppercase tracking-widest">Accepted! 🤘</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= JAVASCRIPT ================= -->
+    <script>
+        let currentSlide = 0;
+        const slides = document.querySelectorAll('.slide');
+        const totalSlides = slides.length;
+        let isPlaying = true;
+
+        function init() { updateUI(); }
+
+        function nextSlide() {
+            if (currentSlide < totalSlides - 1) {
+                slides[currentSlide].classList.remove('active');
+                currentSlide++;
+                slides[currentSlide].classList.add('active');
+                updateUI();
+                if(currentSlide === totalSlides - 1) shootConfetti();
+                scrollToTop();
+            }
+        }
+
+        function prevSlide() {
+            if (currentSlide > 0) {
+                slides[currentSlide].classList.remove('active');
+                currentSlide--;
+                slides[currentSlide].classList.add('active');
+                updateUI();
+                scrollToTop();
+            }
+        }
+
+        function goToSlide(index) {
+            slides[currentSlide].classList.remove('active');
+            currentSlide = index;
+            slides[currentSlide].classList.add('active');
+            updateUI();
+            scrollToTop();
+        }
+
+        function scrollToTop() {
+            const screen = document.getElementById('slides-container');
+            if(screen) screen.scrollTop = 0;
+        }
+
+        function updateUI() {
+            document.getElementById('btn-prev').disabled = currentSlide === 0;
+            document.getElementById('btn-next').disabled = currentSlide === totalSlides - 1;
+            document.getElementById('lcd-text').innerText = `TAPE_0${(currentSlide + 1).toString().padStart(2, '0')}`;
+            
+            const progress = totalSlides > 1 ? (currentSlide / (totalSlides - 1)) * 100 : 0;
+            document.getElementById('lcd-progress').style.width = `${progress}%`;
+            
+            // Fake time calculation based on progress (song is roughly 4:16 -> 256s)
+            const totalSecs = 256; 
+            const curSecs = Math.floor((progress / 100) * totalSecs);
+            document.getElementById('lcd-time').innerText = `${Math.floor(curSecs/60)}:${(curSecs%60).toString().padStart(2,'0')}`;
+        }
+
+        function togglePlayPause() {
+            isPlaying = !isPlaying;
+            document.getElementById('icon-play').classList.toggle('hidden', isPlaying);
+            document.getElementById('icon-pause').classList.toggle('hidden', !isPlaying);
+            const vinyl = document.getElementById('vinyl-record');
+            if(vinyl) vinyl.classList.toggle('tape-paused', !isPlaying);
+        }
+
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(e=>console.log(e));
+            else if (document.exitFullscreen) document.exitFullscreen();
+        }
+
+        function toggleWhiteboard(forceState) {
+            const b = document.getElementById('whiteboardPanel');
+            if (forceState === false) b.classList.add('-translate-x-full');
+            else b.classList.toggle('-translate-x-full');
+        }
+
+        function toggleDictSidebar(forceState) {
+            const p = document.getElementById('dictPanel');
+            if (forceState === false) p.classList.add('translate-x-full');
+            else if (forceState === true) p.classList.remove('translate-x-full');
+            else p.classList.toggle('translate-x-full');
+        }
+
+        // Smart Dict
+        document.addEventListener('dblclick', async (e) => {
+            if(e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            const sel = window.getSelection().toString().trim();
+            if(sel && /^[A-Za-z]+$/.test(sel)) fetchDict(sel.toLowerCase());
+        });
+
+        async function fetchDict(word) {
+            if(!word) return;
+            toggleDictSidebar(true);
+            const content = document.getElementById('dict-content');
+            content.innerHTML = `<div class="flex flex-col items-center justify-center h-full text-garage-tape"><i class="fa-solid fa-spinner fa-spin text-4xl mb-4"></i><p class="font-mono">Searching Database...</p></div>`;
+            try {
+                const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word}`);
+                const data = await res.json();
+                if(data.title) {
+                    content.innerHTML = `<div class="mt-10 text-center"><h3 class="text-3xl font-black text-white font-display uppercase">${word}</h3><p class="text-gray-500 mt-4 font-mono">> Not found in memory.</p></div><input type="text" class="mt-8 bg-[#000] border border-[#333] rounded px-4 py-3 w-full outline-none text-white focus:border-garage-tape font-mono" placeholder="> Search another..." onkeypress="if(event.key === 'Enter') fetchDict(this.value)">`;
+                    return;
+                }
+                const entry = data[0];
+                const def = entry.meanings[0].definitions[0].definition;
+                content.innerHTML = `
+                    <div class="mt-4 lg:mt-6">
+                        <h3 class="text-3xl lg:text-4xl font-black text-garage-tape uppercase font-display">${entry.word}</h3>
+                        <p class="text-gray-500 mt-1 font-mono text-sm lg:text-base">> ${entry.meanings[0].partOfSpeech}</p>
+                        <div class="mt-4 lg:mt-6 p-4 lg:p-5 bg-[#000] rounded border border-[#333]"><p class="text-white text-base lg:text-lg leading-relaxed font-sans">${def}</p></div>
+                    </div>
+                    <input type="text" class="mt-6 lg:mt-8 bg-[#000] border border-[#333] rounded px-4 py-2 lg:py-3 w-full outline-none text-white focus:border-garage-tape font-mono" placeholder="> Search another..." onkeypress="if(event.key === 'Enter') fetchDict(this.value)">
+                `;
+            } catch(err) { content.innerHTML = `<p class="text-garage-red mt-10 text-center font-mono">> Error fetching data.</p>`; }
+        }
+
+        // MCQ
+        function selectMCQ(btn, type, hubId) {
+            const group = btn.closest('.options-group');
+            group.querySelectorAll('.mcq-btn').forEach(b => { b.classList.remove('border-garage-tape', 'border-garage-red'); });
+            
+            const colorClass = (hubId === 'hub-track3' || hubId === 'hub-voc1') ? 'border-garage-tape' : 'border-garage-red';
+            
+            if(type === 'correct' || type === 'any') { 
+                btn.classList.add(colorClass); 
+                if(hubId) document.getElementById(hubId).classList.remove('hidden'); 
+                shootConfetti(); 
+            }
+            else { btn.classList.add('shake', 'border-garage-red'); setTimeout(() => btn.classList.remove('shake', 'border-garage-red'), 400); }
+        }
+
+        // Tape Cards (Vocab)
+        function revealTape(el, english, def, q, stageId) {
+            if(!el.classList.contains('revealed')) {
+                el.classList.add('revealed');
+                el.querySelector('.tape-word').innerText = english.toUpperCase();
+            }
+            
+            const infoPanel = document.getElementById('tape-info-' + stageId);
+            if(infoPanel) {
+                infoPanel.classList.remove('hidden');
+                document.getElementById('t-title-' + stageId).innerText = english;
+                document.getElementById('t-def-' + stageId).innerText = def;
+                document.getElementById('t-q-' + stageId).innerText = q;
+            }
+        }
+
+        // Tuner (Grammar Mixer)
+        let machineActive = false;
+        function toggleMachine() {
+            machineActive = !machineActive;
+            const track = document.getElementById('mixer-track');
+            const txtNormal = document.getElementById('text-reality');
+            const txtPower = document.getElementById('text-imagination');
+
+            if(machineActive) {
+                track.classList.add('active');
+                txtNormal.classList.add('opacity-0', 'scale-90', 'pointer-events-none');
+                txtNormal.classList.remove('translate-y-0');
+                txtPower.classList.remove('opacity-0', 'scale-90', 'pointer-events-none');
+                shootConfetti();
+            } else {
+                track.classList.remove('active');
+                txtNormal.classList.remove('opacity-0', 'scale-90', 'pointer-events-none');
+                txtNormal.classList.add('translate-y-0');
+                txtPower.classList.add('opacity-0', 'scale-90', 'pointer-events-none');
+            }
+        }
+
+        // Pedalboard (Sentence Builder)
+        let activeP = 1; const expectedP = {1:"I'm", 2:"learning", 3:"to", 4:"walk", 5:"again"};
+        function fillPedal(btn, word) {
+            if(activeP > 5) return;
+            if(expectedP[activeP] === word) {
+                const b = document.getElementById(`p-blank${activeP}`);
+                if(b) { b.innerText = word.toUpperCase(); b.classList.add('filled'); }
+                btn.classList.add('used'); activeP++;
+                if(activeP > 5) { document.getElementById('pedal-hub').classList.remove('hidden'); shootConfetti(); }
+            } else { btn.classList.add('shake', 'bg-garage-red', 'text-white', 'border-garage-red'); setTimeout(()=>btn.classList.remove('shake', 'bg-garage-red', 'text-white', 'border-garage-red'),400); }
+        }
+        function returnPedal(n) {
+            const b = document.getElementById(`p-blank${n}`); 
+            if(!b) return;
+            const w = b.innerText; if(!w) return;
+            b.innerText = ""; b.classList.remove('filled'); 
+            document.querySelectorAll('.pedal-piece').forEach(p => { if(p.innerText.toLowerCase() === w.toLowerCase()) p.classList.remove('used'); });
+            activeP = n; document.getElementById('pedal-hub').classList.add('hidden');
+        }
+
+        // Bamboozle
+        function rqCheck(n, c) {
+            if(c) { document.getElementById('rq'+n).classList.add('hidden'); if(n===1) document.getElementById('rq2').classList.remove('hidden'); else { document.getElementById('rq-hub').classList.remove('hidden'); shootConfetti(); } }
+            else { document.getElementById('rq'+n).classList.add('shake', 'border-garage-red'); setTimeout(()=>document.getElementById('rq'+n).classList.remove('shake', 'border-garage-red'),400); }
+        }
+        
+        // Odd One Out
+        function oddCheck(btn, isOdd) {
+            if(isOdd) {
+                btn.classList.add('border-emerald-500', 'text-emerald-500');
+                document.getElementById('odd-hub').classList.remove('hidden');
+                shootConfetti();
+            } else {
+                btn.classList.add('shake', 'border-garage-red', 'text-garage-red'); setTimeout(()=>btn.classList.remove('shake', 'border-garage-red', 'text-garage-red'),400);
+            }
+        }
+
+        // Speaking Studio
+        function startRecord(id) {
+            const btn = document.getElementById('record-btn' + id);
+            const txt = document.getElementById('record-text' + id);
+            const panel = document.getElementById('record-panel' + id);
+            
+            btn.classList.add('animate-pulse');
+            btn.classList.replace('text-garage-red', 'text-black');
+            btn.classList.replace('text-garage-tape', 'text-black');
+            btn.classList.add('bg-white');
+            btn.classList.remove('bg-black');
+            txt.innerText = "> RECORDING... (WAIT 3S)";
+            txt.classList.add('text-white');
+
+            setTimeout(() => {
+                btn.classList.remove('animate-pulse', 'bg-white');
+                btn.classList.add('bg-emerald-500', 'border-emerald-500', 'text-white');
+                btn.innerHTML = '<i class="fa-solid fa-check"></i>';
+                
+                txt.innerText = "> AUDIO SYNC COMPLETE";
+                txt.classList.remove('text-white');
+                txt.classList.add('text-emerald-500');
+                
+                panel.classList.replace('border-gray-700', 'border-emerald-500');
+                shootConfetti();
+            }, 3000);
+        }
+
+        // Lyric Insights
+        function openLyricInsight(k) {
+            const data = {
+                'learning-to': {t:'Learning to', e:'The process of getting new knowledge or a new skill.', q:'What are you learning to do?', o:['I am learning to cook.', 'I am learning to drive.']},
+                'waited': {t:'Waited', e:'Past of wait. To stay where you are until something happens.', q:'Are you good at waiting?', o:['Yes, I am patient.', 'No, I hate waiting.']},
+                'begin': {t:'Begin', e:'To start something.', q:'When does your English class begin?', o:['In the morning.', 'In the evening.']},
+                'want-to': {t:'Want to', e:'To feel that you would like to do something.', q:'What do you want to do this weekend?', o:['I want to relax.', 'I want to go out.']}
+            }[k];
+            if(!data) return;
+            document.getElementById('insight-title').innerText=data.t; document.getElementById('insight-explanation').innerText=data.e; document.getElementById('insight-question').innerText=data.q;
+            const con = document.getElementById('insight-options'); con.innerHTML='';
+            data.o.forEach(o => { const b=document.createElement('button'); b.className='bg-[#111] p-3 md:p-4 rounded text-left font-bold text-lg md:text-xl hover:bg-garage-red hover:text-white transition-colors border border-[#333] text-gray-300 font-sans'; b.innerText=o; b.onclick=()=>document.getElementById('insight-feedback').classList.remove('hidden'); con.appendChild(b); });
+            document.getElementById('insight-feedback').classList.add('hidden');
+            const overlay = document.getElementById('lyric-insight-overlay');
+            const card = document.getElementById('lyric-insight-card');
+            overlay.classList.remove('opacity-0','pointer-events-none');
+            setTimeout(() => card.classList.replace('scale-95', 'scale-100'), 50);
+        }
+
+        function closeLyricInsight() { 
+            const overlay = document.getElementById('lyric-insight-overlay');
+            const card = document.getElementById('lyric-insight-card');
+            card.classList.replace('scale-100', 'scale-95');
+            setTimeout(() => overlay.classList.add('opacity-0', 'pointer-events-none'), 200);
+        }
+
+        // Praise Overlay
+        function triggerPraise(main, sub) {
+            toggleWhiteboard(false);
+            const overlay = document.getElementById('praise-overlay');
+            const card = document.getElementById('praise-card');
+            document.getElementById('praise-main').innerText = main;
+            document.getElementById('praise-sub').innerText = sub;
+            overlay.classList.remove('opacity-0', 'pointer-events-none');
+            setTimeout(() => card.classList.replace('scale-50', 'scale-100'), 50);
+            shootConfetti();
+            setTimeout(() => { card.classList.replace('scale-100', 'scale-50'); overlay.classList.add('opacity-0', 'pointer-events-none'); }, 2500); 
+        }
+
+        function shootConfetti() {
+            const colors = ['#ef4444', '#fef08a', '#ffffff'];
+            for(let i=0; i<60; i++) {
+                const c = document.createElement('div'); c.className='confetti rounded-sm';
+                c.style.left = Math.random()*100+'vw'; c.style.backgroundColor = colors[Math.floor(Math.random()*colors.length)];
+                c.style.animation = `fall ${Math.random()*3+2}s linear forwards`;
+                document.body.appendChild(c); setTimeout(()=>c.remove(), 4000);
+            }
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
